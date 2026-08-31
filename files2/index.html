@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>StatsCourt — ABA Arica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy-900: #0a1120; --navy-800: #101a30; --navy-700: #182645; --navy-600: #223259;
+    --orange: #e8622c; --orange-dim: #b94d24;
+    --green: #3fa875; --red: #d6455a;
+    --blue: #3b6ea5; --blue-dim: #2c5480;
+    --text-hi: #f5f3ec; --text-lo: #8c97ad; --gold: #d9a441;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--navy-900); color: var(--text-hi); font-family: 'Inter', system-ui, sans-serif; }
+  #app { max-width: 720px; margin: 0 auto; padding: 12px; padding-bottom: 60px; }
+  .display { font-family: 'Oswald', sans-serif; }
+
+  /* ---- status bar ---- */
+  .status-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 10px 4px; font-size: 11px; color: var(--text-lo); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .status-dot.online { background: var(--green); }
+  .status-dot.offline { background: var(--red); }
+  .status-dot.syncing { background: var(--gold); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ---- login ---- */
+  .center-screen { display: flex; align-items: center; justify-content: center; min-height: 80vh; }
+  .login-card { background: var(--navy-800); border: 1px solid var(--navy-700); border-radius: 14px; padding: 24px; max-width: 320px; width: 100%; text-align: center; }
+  .login-card h2 { margin: 8px 0 0 0; }
+  .login-card .sub { color: var(--text-lo); font-size: 12px; margin: 0 0 14px 0; }
+  .field-label { font-size: 11px; color: var(--text-lo); text-transform: uppercase; letter-spacing: 0.05em; text-align: left; margin: 8px 0 4px 0; display: block; }
+  .input { width: 100%; background: var(--navy-700); border: 1px solid var(--navy-600); color: var(--text-hi); border-radius: 8px; padding: 10px; font-size: 14px; font-family: 'Inter', sans-serif; }
+  .input:focus { outline: none; border-color: var(--orange); }
+  .error-text { color: var(--red); font-size: 12px; margin-top: 8px; }
+  .btn-primary { background: var(--orange); color: #1a1005; border: none; border-radius: 10px; padding: 12px; font-weight: 700; font-size: 14px; cursor: pointer; width: 100%; margin-top: 14px; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .hint { font-size: 11px; color: var(--text-lo); margin-top: 10px; }
+  .auth-links { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; font-size: 12px; color: var(--text-lo); }
+  .link-btn { background: none; border: none; color: var(--orange); font-size: 12px; cursor: pointer; padding: 0; }
+  .link-btn:hover { text-decoration: underline; }
+  .password-reveal { font-family: 'Oswald', sans-serif; font-size: 26px; letter-spacing: 0.08em; background: var(--navy-700); border: 1px dashed var(--orange); border-radius: 10px; padding: 12px; margin: 4px 0 14px 0; color: var(--orange); user-select: all; }
+
+  /* ---- topbar ---- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .back-btn { display: flex; align-items: center; gap: 4px; background: none; border: none; color: var(--text-lo); cursor: pointer; font-size: 13px; font-weight: 600; padding: 0; }
+  .back-btn:hover { color: var(--orange); }
+  .user-chip { display: flex; align-items: center; gap: 8px; background: var(--navy-700); border-radius: 20px; padding: 6px 10px; font-size: 12px; }
+  .user-chip button { background: none; border: none; color: var(--text-lo); cursor: pointer; font-size: 12px; }
+  .user-chip button:hover { color: var(--red); }
+
+  /* ---- dashboard ---- */
+  .match-card { background: var(--navy-800); border: 1px solid var(--navy-700); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin-bottom: 8px; }
+  .match-card:active { background: var(--navy-700); }
+  .badge { font-size: 11px; padding: 4px 8px; border-radius: 6px; font-weight: 700; }
+  .badge.final { background: rgba(63,168,117,0.15); color: var(--green); }
+  .badge.live { background: rgba(232,98,44,0.15); color: var(--orange); }
+  .badge.draft { background: rgba(140,151,173,0.15); color: var(--text-lo); }
+
+  /* ---- forms ---- */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (min-width: 600px) { .form-grid { grid-template-columns: 1fr 1fr 1fr; } }
+  .roster-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .num-input { width: 60px; flex-shrink: 0; text-align: center; }
+  .icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--navy-600); background: var(--navy-700); color: var(--text-hi); cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 15px; }
+  .icon-btn:hover { border-color: var(--orange); }
+  .icon-btn.danger:hover { border-color: var(--red); color: var(--red); }
+  .starter-btn { flex-shrink: 0; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--navy-600); background: var(--navy-700); color: var(--text-lo); cursor: pointer; font-weight: 700; }
+  .starter-btn.on { background: var(--orange); color: #1a1005; border-color: var(--orange); }
+
+  /* ---- panel / scoreboard ---- */
+  .panel { background: var(--navy-800); border: 1px solid var(--navy-700); border-radius: 12px; padding: 12px; }
+  .panel-title { font-family: 'Oswald', sans-serif; font-size: 13px; color: var(--text-lo); letter-spacing: 0.05em; margin: 0 0 10px 0; }
+  .scoreboard { background: linear-gradient(180deg, var(--navy-700), var(--navy-800)); border: 1px solid var(--navy-600); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+  .teams-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+  .team-name { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 0.04em; color: var(--text-lo); margin-bottom: 2px; }
+  .score-num { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: clamp(38px, 8vw, 56px); line-height: 1; }
+  .score-home { color: var(--orange); text-align: left; }
+  .score-away { color: var(--text-hi); text-align: right; }
+  .vs-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .vs { color: var(--text-lo); font-size: 12px; }
+  .meta-row { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--navy-600); gap: 8px; flex-wrap: wrap; }
+  .meta-item { text-align: center; }
+  .meta-label { font-size: 10px; color: var(--text-lo); text-transform: uppercase; letter-spacing: 0.06em; }
+  .meta-val { font-family: 'Oswald', sans-serif; font-size: 20px; }
+
+  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tbtn { flex: 1; min-width: 100px; background: var(--navy-700); border: 1px solid var(--navy-600); color: var(--text-hi); border-radius: 10px; padding: 10px 8px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .tbtn:hover { border-color: var(--orange); }
+  .tbtn.warn { color: var(--red); border-color: var(--red); }
+  .tbtn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  @keyframes viewIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+  .view-anim { animation: viewIn 0.14s ease-out; }
+
+  .court-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .player-card { background: var(--navy-700); border: 2px solid transparent; border-radius: 10px; padding: 10px 12px; cursor: pointer; color: var(--text-hi); display: flex; align-items: center; gap: 14px; width: 100%; }
+  .player-card:active { background: var(--navy-600); }
+  .player-card .num { font-family: 'Oswald', sans-serif; font-size: 24px; color: var(--orange); line-height: 1; min-width: 34px; }
+  .player-card .pinfo { flex: 1; }
+  .player-card .name { font-size: 14px; font-weight: 600; }
+  .player-card .pts { font-size: 11px; color: var(--text-lo); margin-top: 2px; }
+  .swap-btn { background: var(--blue); border: none; border-radius: 8px; width: 34px; height: 34px; color: var(--text-hi); cursor: pointer; flex-shrink: 0; font-size: 15px; }
+  .swap-btn:hover { background: var(--blue-dim); }
+
+  .rival-card { background: var(--navy-700); border: 2px dashed var(--red); border-radius: 10px; padding: 10px 12px; cursor: pointer; color: var(--text-hi); display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .rival-card:active { background: var(--navy-600); }
+  .rival-card .left { display: flex; align-items: center; gap: 10px; }
+  .rival-card .rname { font-family: 'Oswald', sans-serif; font-size: 15px; }
+  .rival-card .rsub { font-size: 11px; color: var(--text-lo); }
+  .rival-card .rscore { font-family: 'Oswald', sans-serif; font-size: 22px; color: var(--red); }
+
+  .bench-strip { display: flex; gap: 8px; flex-wrap: wrap; }
+  .bench-chip { background: var(--navy-700); border: 1px dashed var(--navy-600); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--text-lo); cursor: pointer; }
+  .bench-chip:hover { border-color: var(--orange); color: var(--text-hi); }
+
+  .action-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .action-player { font-family: 'Oswald', sans-serif; font-size: 18px; }
+  .action-player span { color: var(--orange); }
+  .close-sel { background: none; border: none; color: var(--text-lo); cursor: pointer; font-size: 18px; }
+  .group { margin-bottom: 12px; }
+  .group-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-lo); margin-bottom: 6px; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .action-btn { background: var(--navy-700); border: 1px solid var(--navy-600); color: var(--text-hi); border-radius: 10px; padding: 16px 8px; font-weight: 600; font-size: 14px; cursor: pointer; min-height: 56px; }
+  .action-btn.made { border-color: var(--green); }
+  .action-btn.miss { border-color: var(--red); }
+  .action-btn.foul { border-color: var(--gold); grid-column: 1 / -1; }
+
+  .history { margin-top: 10px; max-height: 160px; overflow-y: auto; }
+  .history-row { display: flex; justify-content: space-between; font-size: 12px; padding: 6px 4px; border-bottom: 1px solid var(--navy-700); color: var(--text-lo); }
+  .history-row .who { color: var(--text-hi); }
+
+  .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--orange); color: #1a1005; font-weight: 600; font-size: 13px; padding: 10px 14px; border-radius: 10px; z-index: 60; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(5,8,16,0.7); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal { background: var(--navy-800); border: 1px solid var(--navy-600); border-radius: 14px; padding: 20px; max-width: 460px; width: 100%; max-height: 90vh; overflow-y: auto; }
+  .modal h3 { font-family: 'Oswald', sans-serif; margin: 0 0 4px 0; font-size: 20px; }
+  .modal .sub { color: var(--text-lo); font-size: 13px; margin-bottom: 14px; }
+  .compare-head { display: grid; grid-template-columns: 1.3fr 1fr 1fr; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-lo); padding: 4px 0; border-bottom: 1px solid var(--navy-600); }
+  .compare-head .aba { color: var(--orange); }
+  .compare-head .rival { color: var(--red); text-align: right; }
+  .compare-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--navy-700); align-items: center; }
+  .compare-row .val { text-align: right; }
+  .compare-row .val.win { color: var(--green); font-weight: 700; }
+  .compare-row .pctline { font-size: 11px; color: var(--text-lo); }
+  .modal-stat-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--navy-700); }
+  .modal-stat-row b { color: var(--orange); }
+  .modal-section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-lo); margin: 16px 0 6px 0; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal-actions button { flex: 1; padding: 10px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; }
+  .modal-actions .primary { background: var(--orange); color: #1a1005; }
+  .modal-actions .secondary { background: var(--navy-700); color: var(--text-hi); }
+
+  .report { background: var(--navy-800); border: 1px solid var(--navy-700); border-radius: 12px; padding: 18px; }
+  .report-cover { text-align: center; padding-bottom: 14px; border-bottom: 1px solid var(--navy-600); margin-bottom: 14px; }
+  .report-h { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 0.05em; color: var(--orange); margin: 18px 0 8px 0; text-transform: uppercase; }
+  .report-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .report-table.small { font-size: 11px; }
+  .report-table th, .report-table td { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--navy-700); white-space: nowrap; }
+  .report-table th { color: var(--text-lo); font-weight: 600; font-size: 10px; text-transform: uppercase; }
+  .report-total-row td { border-top: 2px solid var(--orange); font-weight: 700; }
+  .notes-box { border: 1px dashed var(--navy-600); border-radius: 8px; min-height: 70px; }
+  .table-scroll { overflow-x: auto; }
+
+  /* ---- modo escritorio: layout tipo FIBA LiveStats ---- */
+  #app { transition: max-width 0.15s; }
+  .live-grid { display: block; }
+  .full-stats-section { margin-top: 12px; }
+  .full-stats-section.collapsed-mobile { display: none; }
+  .toggle-fullstats-btn { width: 100%; }
+  .action-placeholder { text-align: center; color: var(--text-lo); padding: 40px 12px; font-size: 13px; }
+  .live-stats-table td, .live-stats-table th { padding: 5px 7px; }
+  .live-stats-table tr.rival-row td { color: var(--red); font-weight: 600; border-top: 2px solid var(--navy-600); }
+  .live-stats-table tr.highlight-row { background: rgba(232,98,44,0.08); }
+
+  @media (min-width: 900px) {
+    #app { max-width: 1180px; }
+    .live-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: start; }
+    .full-stats-section.collapsed-mobile { display: block; }
+    .toggle-fullstats-btn { display: none; }
+    .toolbar { max-width: none; }
+    .form-grid { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  }
+
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #fff; color: #10131c; }
+    #app { max-width: none; padding: 0; }
+    .report { background: #fff; border: none; padding: 0; }
+    .report-h { color: #b94d24; }
+    .report-table th, .report-table td { border-color: #ccc; color: #10131c; }
+    .report-total-row td { border-top-color: #b94d24; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="sync-manager.js"></script>
+<script>
+/* =========================================================
+   STATSCOURT — Estadísticas en vivo de ABA Arica
+   (vanilla JS + Apps Script)
+   ========================================================= */
+
+// >>> CONFIGURA AQUÍ TU URL DE APPS SCRIPT (/exec) <<<
+const API_URL = "https://script.google.com/macros/s/AKfycbz5jg3MlTZtNgrPR7CWi7mEVwh_8a79GsUZyJb9CTW2WJX3Uyayj2FC8-6Qjjm6ntVf/exec";
+
+// El login ahora valida contra la hoja "Usuarios" en el backend
+// (ver Code.gs: acciones crear_cuenta / login / recuperar_clave).
+// Requiere conexión a internet — no funciona en modo offline.
+
+const CATEGORIES = ["Sub13", "Sub15", "Sub17", "Sub23", "Todo Competidor", "Maxi 35+", "Maxi 45+"];
+const CONDITIONS = ["Local", "Visita", "Neutral"];
+
+const EMPTY_STATS = { pts:0, fgm:0, fga:0, p2m:0, p2a:0, p3m:0, p3a:0, ftm:0, fta:0, oreb:0, dreb:0, ast:0, stl:0, blk:0, tov:0, pf:0 };
+
+const ACTIONS = {
+  ft_made: { label: "TL convertido", group: "Tiros", stat: { fta:1, ftm:1, pts:1 } },
+  ft_miss: { label: "TL fallado", group: "Tiros", stat: { fta:1 } },
+  p2_made: { label: "2PT convertido", group: "Tiros", stat: { fga:1, fgm:1, p2a:1, p2m:1, pts:2 } },
+  p2_miss: { label: "2PT fallado", group: "Tiros", stat: { fga:1, p2a:1 } },
+  p3_made: { label: "3PT convertido", group: "Tiros", stat: { fga:1, fgm:1, p3a:1, p3m:1, pts:3 } },
+  p3_miss: { label: "3PT fallado", group: "Tiros", stat: { fga:1, p3a:1 } },
+  oreb: { label: "Rebote ofensivo", group: "Rebotes", stat: { oreb:1 } },
+  dreb: { label: "Rebote defensivo", group: "Rebotes", stat: { dreb:1 } },
+  ast: { label: "Asistencia", group: "Juego", stat: { ast:1 } },
+  stl: { label: "Robo", group: "Juego", stat: { stl:1 } },
+  blk: { label: "Bloqueo", group: "Juego", stat: { blk:1 } },
+  tov: { label: "Pérdida", group: "Juego", stat: { tov:1 } },
+  pf: { label: "Falta personal", group: "Disciplina", stat: { pf:1 }, teamFoul: true },
+};
+const ACTION_GROUPS = ["Tiros", "Rebotes", "Juego", "Disciplina"];
+
+function pct(made, att) { return att > 0 ? Math.round((made / att) * 100) : 0; }
+function uid(p) { return `${p}_${Date.now()}_${Math.floor(Math.random()*10000)}`; }
+
+function defaultRoster() {
+  return [
+    { id: uid("p"), num: 4, name: "F. Rojas", onCourt: true, stats: {...EMPTY_STATS} },
+    { id: uid("p"), num: 7, name: "M. López", onCourt: true, stats: {...EMPTY_STATS} },
+    { id: uid("p"), num: 9, name: "D. Soto", onCourt: true, stats: {...EMPTY_STATS} },
+    { id: uid("p"), num: 10, name: "N. Díaz", onCourt: true, stats: {...EMPTY_STATS} },
+    { id: uid("p"), num: 12, name: "J. Pérez", onCourt: true, stats: {...EMPTY_STATS} },
+    { id: uid("p"), num: 5, name: "B. Cortés", onCourt: false, stats: {...EMPTY_STATS} },
+    { id: uid("p"), num: 8, name: "R. Vega", onCourt: false, stats: {...EMPTY_STATS} },
+    { id: uid("p"), num: 11, name: "T. Alcayaga", onCourt: false, stats: {...EMPTY_STATS} },
+  ];
+}
+
+function blankMatch() {
+  return {
+    id: uid("match"), rival: "Mallku",
+    date: new Date().toISOString().slice(0,10), time: "19:00",
+    category: "Todo Competidor", competition: "Torneo de Clausura 2026",
+    location: "Gimnasio ABA Arica", condition: "Local",
+    quarter: 1, roster: defaultRoster(), rivalStats: {...EMPTY_STATS},
+    history: [], status: "draft", createdAt: Date.now(),
+  };
+}
+
+/* ---------------- almacenamiento local (cache offline) ---------------- */
+function lsGet(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } }
+function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.error(e); } }
+
+function getSession() { return lsGet("aba_session", null); }
+function setSession(s) { s ? lsSet("aba_session", s) : localStorage.removeItem("aba_session"); }
+function getMatchesIndex() { return lsGet("aba_matches_index", []); }
+function setMatchesIndex(idx) { lsSet("aba_matches_index", idx); }
+function getMatchLocal(id) { return lsGet(`aba_match_${id}`, null); }
+function setMatchLocal(m) {
+  lsSet(`aba_match_${m.id}`, m);
+  const idx = getMatchesIndex();
+  const entry = { id: m.id, rival: m.rival, date: m.date, category: m.category, status: m.status,
+    aba: m.roster.reduce((s,p)=>s+p.stats.pts,0), rivalScore: m.rivalStats.pts };
+  const next = [...idx.filter(x => x.id !== m.id), entry].sort((a,b)=> a.date < b.date ? 1 : -1);
+  setMatchesIndex(next);
+}
+
+/* ---------------- estado global de la app ---------------- */
+const S = {
+  screen: "login", user: null, matchesIndex: [], match: null,
+  selected: null, view: "select", toast: null,
+};
+
+function flashToast(msg) {
+  S.toast = msg;
+  render();
+  clearTimeout(flashToast._t);
+  flashToast._t = setTimeout(() => { S.toast = null; render(); }, 1600);
+}
+
+/* ---------------- comparativa de equipos (reutilizable) ---------------- */
+function teamTotalsFromRoster(roster) {
+  const t = {...EMPTY_STATS};
+  roster.forEach(p => Object.keys(t).forEach(k => t[k] += p.stats[k]));
+  return t;
+}
+function buildComparisonRows(teamTotals, rivalStats) {
+  return [
+    { label: "Puntos", aba: teamTotals.pts, rival: rivalStats.pts, kind: "num" },
+    { label: "Tiros de campo", aba: `${teamTotals.fgm}/${teamTotals.fga}`, rival: `${rivalStats.fgm}/${rivalStats.fga}`, abaPct: pct(teamTotals.fgm, teamTotals.fga), rivalPct: pct(rivalStats.fgm, rivalStats.fga) },
+    { label: "Dobles (2P%)", aba: `${teamTotals.p2m}/${teamTotals.p2a}`, rival: `${rivalStats.p2m}/${rivalStats.p2a}`, abaPct: pct(teamTotals.p2m, teamTotals.p2a), rivalPct: pct(rivalStats.p2m, rivalStats.p2a) },
+    { label: "Triples (3P%)", aba: `${teamTotals.p3m}/${teamTotals.p3a}`, rival: `${rivalStats.p3m}/${rivalStats.p3a}`, abaPct: pct(teamTotals.p3m, teamTotals.p3a), rivalPct: pct(rivalStats.p3m, rivalStats.p3a) },
+    { label: "Libres (FT%)", aba: `${teamTotals.ftm}/${teamTotals.fta}`, rival: `${rivalStats.ftm}/${rivalStats.fta}`, abaPct: pct(teamTotals.ftm, teamTotals.fta), rivalPct: pct(rivalStats.ftm, rivalStats.fta) },
+    { label: "Rebotes totales", aba: teamTotals.oreb+teamTotals.dreb, rival: rivalStats.oreb+rivalStats.dreb, kind: "num" },
+    { label: "Rebotes ofensivos", aba: teamTotals.oreb, rival: rivalStats.oreb, kind: "num" },
+    { label: "Asistencias", aba: teamTotals.ast, rival: rivalStats.ast, kind: "num" },
+    { label: "Robos", aba: teamTotals.stl, rival: rivalStats.stl, kind: "num" },
+    { label: "Bloqueos", aba: teamTotals.blk, rival: rivalStats.blk, kind: "num" },
+    { label: "Pérdidas", aba: teamTotals.tov, rival: rivalStats.tov, kind: "num" },
+    { label: "Faltas de equipo", aba: teamTotals.pf, rival: rivalStats.pf, kind: "num" },
+  ];
+}
+function comparisonTableHtml(rows, rivalName) {
+  return `
+    <div class="compare-head"><span>Comparativa</span><span class="aba" style="text-align:right">ABA</span><span class="rival">${rivalName}</span></div>
+    ${rows.map(row => `
+      <div class="compare-row">
+        <span>${row.label}</span>
+        <span class="val ${row.kind!=='num' && row.abaPct>=row.rivalPct ? 'win':''}">${row.aba}${row.kind!=='num' ? `<div class="pctline">${row.abaPct}%</div>` : ''}</span>
+        <span class="val ${row.kind!=='num' && row.rivalPct>row.abaPct ? 'win':''}">${row.rival}${row.kind!=='num' ? `<div class="pctline">${row.rivalPct}%</div>` : ''}</span>
+      </div>`).join("")}
+  `;
+}
+
+/* ---------------- barra de estado de sincronización ---------------- */
+function statusBarHtml() {
+  return `<div class="status-bar" id="statusBar"><span><span class="status-dot offline" id="statusDot"></span><span id="statusText">Conectando…</span></span><span id="pendingText"></span></div>`;
+}
+function updateStatusBar(status) {
+  const dot = document.getElementById("statusDot");
+  const text = document.getElementById("statusText");
+  const pending = document.getElementById("pendingText");
+  if (!dot) return;
+  dot.className = "status-dot " + status;
+  text.textContent = status === "online" ? "En línea" : status === "syncing" ? "Sincronizando…" : "Sin conexión — guardando localmente";
+  const n = SyncManager.pendingCount();
+  pending.textContent = n > 0 ? `${n} por sincronizar` : "";
+}
+
+/* =========================================================
+   RENDER PRINCIPAL
+   ========================================================= */
+function render() {
+  const app = document.getElementById("app");
+  let html = "";
+  const authScreens = ["login", "signup", "forgot"];
+  if (!authScreens.includes(S.screen)) html += statusBarHtml();
+
+  if (S.screen === "login") html += renderLogin();
+  else if (S.screen === "signup") html += renderSignup();
+  else if (S.screen === "forgot") html += renderForgot();
+  else if (S.screen === "dashboard") html += renderDashboard();
+  else if (S.screen === "setup") html += renderSetup();
+  else if (S.screen === "roster") html += renderRoster();
+  else if (S.screen === "live") html += renderLive();
+  else if (S.screen === "report") html += renderReport();
+
+  if (S.toast) html += `<div class="toast">${S.toast}</div>`;
+  app.innerHTML = html;
+  if (!authScreens.includes(S.screen)) updateStatusBar(SyncManager._lastStatus || (navigator.onLine ? "online" : "offline"));
+  bindDynamicEvents();
+}
+
+/* =========================================================
+   LOGIN
+   ========================================================= */
+function renderLogin() {
+  return `
+    <div class="center-screen">
+      <form class="login-card" id="loginForm">
+        <h2 class="display">STATSCOURT</h2>
+        <p class="sub">ABA Arica · acceso del cuerpo técnico</p>
+        <label class="field-label">Usuario</label>
+        <input class="input" id="loginUser" placeholder="tu usuario" autocomplete="username" />
+        <label class="field-label">Contraseña</label>
+        <input class="input" id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" />
+        <div id="loginError" class="error-text"></div>
+        <button class="btn-primary" type="submit" id="loginSubmitBtn">Ingresar</button>
+        <div class="auth-links">
+          <button type="button" class="link-btn" data-action="go-signup">Crear cuenta</button>
+          <span>·</span>
+          <button type="button" class="link-btn" data-action="go-forgot">Olvidé mi clave</button>
+        </div>
+        <p class="hint">Requiere conexión a internet la primera vez que inicias sesión.</p>
+      </form>
+    </div>`;
+}
+
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  const u = document.getElementById("loginUser").value.trim();
+  const p = document.getElementById("loginPass").value;
+  const errEl = document.getElementById("loginError");
+  const btn = document.getElementById("loginSubmitBtn");
+  errEl.textContent = "";
+  if (!u || !p) { errEl.textContent = "Ingresa usuario y clave"; return; }
+
+  btn.disabled = true; btn.textContent = "Ingresando…";
+  try {
+    const res = await SyncManager.requestNow({ action: "login", username: u, password: p });
+    if (res.ok) {
+      setSession({ user: res.username });
+      S.user = res.username;
+      S.matchesIndex = getMatchesIndex();
+      S.screen = "dashboard";
+      render();
+    } else {
+      errEl.textContent = res.error || "Usuario o clave incorrectos";
+      btn.disabled = false; btn.textContent = "Ingresar";
+    }
+  } catch (err) {
+    errEl.textContent = "No se pudo conectar al servidor. Revisa tu conexión e inténtalo de nuevo.";
+    btn.disabled = false; btn.textContent = "Ingresar";
+  }
+}
+
+/* ---- crear cuenta ---- */
+function renderSignup() {
+  if (S.authResult) return renderAuthResult("Cuenta creada");
+  return `
+    <div class="center-screen">
+      <form class="login-card" id="signupForm">
+        <h2 class="display">Crear cuenta</h2>
+        <p class="sub">StatsCourt te asigna una clave al instante</p>
+        <label class="field-label">Nombre de usuario</label>
+        <input class="input" id="suUser" placeholder="ej. nmoraga" autocomplete="username" />
+        <label class="field-label">Correo electrónico</label>
+        <input class="input" id="suEmail" type="email" placeholder="tucorreo@ejemplo.cl" autocomplete="email" />
+        <div id="signupError" class="error-text"></div>
+        <button class="btn-primary" type="submit" id="signupSubmitBtn">Crear cuenta y generar clave</button>
+        <div class="auth-links"><button type="button" class="link-btn" data-action="go-login">‹ Volver a iniciar sesión</button></div>
+      </form>
+    </div>`;
+}
+
+async function handleSignupSubmit(e) {
+  e.preventDefault();
+  const username = document.getElementById("suUser").value.trim();
+  const email = document.getElementById("suEmail").value.trim();
+  const errEl = document.getElementById("signupError");
+  const btn = document.getElementById("signupSubmitBtn");
+  errEl.textContent = "";
+  if (!username || !email) { errEl.textContent = "Completa usuario y correo"; return; }
+
+  btn.disabled = true; btn.textContent = "Creando cuenta…";
+  try {
+    const res = await SyncManager.requestNow({ action: "crear_cuenta", username, email });
+    if (res.ok) {
+      S.authResult = { title: "Cuenta creada", username: res.username, password: res.password };
+      render();
+    } else {
+      errEl.textContent = res.error || "No se pudo crear la cuenta";
+      btn.disabled = false; btn.textContent = "Crear cuenta y generar clave";
+    }
+  } catch (err) {
+    errEl.textContent = "No se pudo conectar al servidor. Revisa tu conexión e inténtalo de nuevo.";
+    btn.disabled = false; btn.textContent = "Crear cuenta y generar clave";
+  }
+}
+
+/* ---- olvidé mi clave ---- */
+function renderForgot() {
+  if (S.authResult) return renderAuthResult("Nueva clave generada");
+  return `
+    <div class="center-screen">
+      <form class="login-card" id="forgotForm">
+        <h2 class="display">Olvidé mi clave</h2>
+        <p class="sub">Ingresa tu usuario y correo exactamente como los registraste</p>
+        <label class="field-label">Nombre de usuario</label>
+        <input class="input" id="fgUser" placeholder="tu usuario" autocomplete="username" />
+        <label class="field-label">Correo electrónico</label>
+        <input class="input" id="fgEmail" type="email" placeholder="tucorreo@ejemplo.cl" autocomplete="email" />
+        <div id="forgotError" class="error-text"></div>
+        <button class="btn-primary" type="submit" id="forgotSubmitBtn">Generar nueva clave</button>
+        <div class="auth-links"><button type="button" class="link-btn" data-action="go-login">‹ Volver a iniciar sesión</button></div>
+      </form>
+    </div>`;
+}
+
+async function handleForgotSubmit(e) {
+  e.preventDefault();
+  const username = document.getElementById("fgUser").value.trim();
+  const email = document.getElementById("fgEmail").value.trim();
+  const errEl = document.getElementById("forgotError");
+  const btn = document.getElementById("forgotSubmitBtn");
+  errEl.textContent = "";
+  if (!username || !email) { errEl.textContent = "Completa usuario y correo"; return; }
+
+  btn.disabled = true; btn.textContent = "Verificando…";
+  try {
+    const res = await SyncManager.requestNow({ action: "recuperar_clave", username, email });
+    if (res.ok) {
+      S.authResult = { title: "Nueva clave generada", username: res.username, password: res.password };
+      render();
+    } else {
+      errEl.textContent = res.error || "El usuario y correo no coinciden";
+      btn.disabled = false; btn.textContent = "Generar nueva clave";
+    }
+  } catch (err) {
+    errEl.textContent = "No se pudo conectar al servidor. Revisa tu conexión e inténtalo de nuevo.";
+    btn.disabled = false; btn.textContent = "Generar nueva clave";
+  }
+}
+
+/* ---- pantalla compartida: muestra la clave generada ---- */
+function renderAuthResult(title) {
+  const r = S.authResult;
+  return `
+    <div class="center-screen">
+      <div class="login-card">
+        <h2 class="display">${title}</h2>
+        <p class="sub">Guarda esta clave — no volverá a mostrarse</p>
+        <div class="field-label" style="text-align:center;margin-top:14px">Usuario</div>
+        <div class="password-reveal" style="color:var(--text-hi)">${r.username}</div>
+        <div class="field-label" style="text-align:center">Clave</div>
+        <div class="password-reveal">${r.password}</div>
+        <button class="btn-primary" data-action="auth-result-continue">Ir a iniciar sesión</button>
+      </div>
+    </div>`;
+}
+
+/* =========================================================
+   TOPBAR (helper de string)
+   ========================================================= */
+function topBarHtml(title, showBack) {
+  return `
+    <div class="topbar">
+      ${showBack ? `<button class="back-btn" data-action="back">‹ Volver</button>` : `<span class="display" style="font-size:18px">${title}<span style="color:var(--text-lo);font-size:11px;font-weight:400;margin-left:8px">StatsCourt</span></span>`}
+      ${S.user ? `<div class="user-chip"><span>${S.user}</span><button data-action="logout">Salir</button></div>` : ""}
+    </div>`;
+}
+
+/* =========================================================
+   DASHBOARD
+   ========================================================= */
+function renderDashboard() {
+  const list = S.matchesIndex.length === 0
+    ? `<div class="panel" style="text-align:center;color:var(--text-lo)">Aún no hay partidos creados.</div>`
+    : S.matchesIndex.map(m => `
+        <div class="match-card" data-action="open-match" data-id="${m.id}" data-status="${m.status}">
+          <div>
+            <div class="display" style="font-size:16px">ABA ${m.aba} — ${m.rivalScore} ${m.rival}</div>
+            <div class="hint" style="margin:0">${m.date} · ${m.category}</div>
+          </div>
+          <span class="badge ${m.status}">${m.status === 'final' ? 'Finalizado' : m.status === 'live' ? 'En curso' : 'Borrador'}</span>
+        </div>`).join("");
+
+  return `
+    ${topBarHtml("Mis partidos", false)}
+    <button class="btn-primary" style="margin-bottom:12px" data-action="new-match">+ Nuevo partido</button>
+    ${list}`;
+}
+
+/* =========================================================
+   SETUP (crear partido)
+   ========================================================= */
+function renderSetup() {
+  const m = S.match;
+  return `
+    ${topBarHtml("Nuevo partido", true)}
+    <div class="panel">
+      <div class="form-grid">
+        <div><label class="field-label">Rival</label><input class="input" id="f-rival" value="${m.rival}" /></div>
+        <div><label class="field-label">Categoría</label>
+          <select class="input" id="f-category">${CATEGORIES.map(c=>`<option ${c===m.category?'selected':''}>${c}</option>`).join("")}</select>
+        </div>
+        <div><label class="field-label">Fecha</label><input class="input" type="date" id="f-date" value="${m.date}" /></div>
+        <div><label class="field-label">Hora</label><input class="input" type="time" id="f-time" value="${m.time}" /></div>
+        <div><label class="field-label">Competición</label><input class="input" id="f-competition" value="${m.competition}" /></div>
+        <div><label class="field-label">Condición</label>
+          <select class="input" id="f-condition">${CONDITIONS.map(c=>`<option ${c===m.condition?'selected':''}>${c}</option>`).join("")}</select>
+        </div>
+        <div style="grid-column:1/-1"><label class="field-label">Lugar</label><input class="input" id="f-location" value="${m.location}" /></div>
+      </div>
+      <button class="btn-primary" data-action="setup-next">Siguiente: plantilla →</button>
+    </div>`;
+}
+
+function collectSetupForm() {
+  return {
+    ...S.match,
+    rival: document.getElementById("f-rival").value || "Rival",
+    category: document.getElementById("f-category").value,
+    date: document.getElementById("f-date").value,
+    time: document.getElementById("f-time").value,
+    competition: document.getElementById("f-competition").value,
+    condition: document.getElementById("f-condition").value,
+    location: document.getElementById("f-location").value,
+  };
+}
+
+async function goSetupNext() {
+  const m = collectSetupForm();
+  S.match = m;
+  setMatchLocal(m);
+  SyncManager.send({ action: "crear_partido", partido: {
+    id: m.id, rival: m.rival, fecha: m.date, hora: m.time, categoria: m.category,
+    competicion: m.competition, lugar: m.location, condicion: m.condition, estado: m.status,
+  }});
+  S.screen = "roster";
+  render();
+}
+
+/* =========================================================
+   ROSTER (editar jugadores, numeración y rival)
+   ========================================================= */
+function renderRoster() {
+  const m = S.match;
+  const onCourtCount = m.roster.filter(p => p.onCourt).length;
+  const rows = m.roster.map(p => `
+    <div class="roster-row" data-row-id="${p.id}">
+      <input class="input num-input" type="number" value="${p.num}" data-field="num" data-id="${p.id}" />
+      <input class="input" value="${p.name}" data-field="name" data-id="${p.id}" />
+      <button class="starter-btn ${p.onCourt ? 'on':''}" data-action="toggle-starter" data-id="${p.id}" title="Titular">5</button>
+      <button class="icon-btn danger" data-action="remove-player" data-id="${p.id}">✕</button>
+    </div>`).join("");
+
+  return `
+    ${topBarHtml("Jugadores", true)}
+    <div class="panel">
+      <label class="field-label">Equipo rival</label>
+      <input class="input" id="f-rivalname" value="${m.rival}" style="margin-bottom:14px" />
+
+      <div class="panel-title display" style="display:flex;justify-content:space-between;align-items:center">
+        <span>PLANTILLA ABA — titulares: ${onCourtCount}/5</span>
+        <button class="icon-btn" data-action="add-player">+</button>
+      </div>
+      <div id="rosterRows">${rows}</div>
+
+      <button class="btn-primary" id="rosterStartBtn" data-action="roster-continue" ${onCourtCount!==5 ? 'disabled':''}>
+        ${m.status === 'draft' ? 'Iniciar partido' : 'Guardar y volver al partido'}
+      </button>
+      ${onCourtCount !== 5 ? `<p class="hint" style="color:var(--red)">Selecciona exactamente 5 titulares (botón "5").</p>` : ""}
+    </div>`;
+}
+
+function readRosterFromDom() {
+  const rows = document.querySelectorAll("#rosterRows .roster-row");
+  const byId = {};
+  S.match.roster.forEach(p => byId[p.id] = p);
+  rows.forEach(row => {
+    const id = row.dataset.rowId;
+    const numInput = row.querySelector('[data-field="num"]');
+    const nameInput = row.querySelector('[data-field="name"]');
+    if (byId[id]) {
+      byId[id].num = Number(numInput.value) || 0;
+      byId[id].name = nameInput.value;
+    }
+  });
+  return S.match.roster.filter(p => byId[p.id]); // mantiene solo los que siguen en DOM (respeta borrados)
+}
+
+function addPlayer() {
+  const roster = readRosterFromDom();
+  const nextNum = Math.max(0, ...roster.map(p => Number(p.num)||0)) + 1;
+  roster.push({ id: uid("p"), num: nextNum, name: "Nuevo jugador", onCourt: false, stats: {...EMPTY_STATS} });
+  S.match.roster = roster;
+  render();
+}
+function removePlayer(id) {
+  S.match.roster = readRosterFromDom().filter(p => p.id !== id);
+  render();
+}
+function toggleStarter(id) {
+  const roster = readRosterFromDom();
+  const onCourtCount = roster.filter(p => p.onCourt).length;
+  const player = roster.find(p => p.id === id);
+  if (!player.onCourt && onCourtCount >= 5) { flashToast("Ya hay 5 titulares seleccionados"); return; }
+  player.onCourt = !player.onCourt;
+  S.match.roster = roster;
+  render();
+}
+
+async function rosterContinue() {
+  const roster = readRosterFromDom();
+  const rivalName = document.getElementById("f-rivalname").value || "Rival";
+  const onCourtCount = roster.filter(p => p.onCourt).length;
+  if (onCourtCount !== 5) { flashToast("Selecciona exactamente 5 titulares"); return; }
+
+  const wasDraft = S.match.status === "draft";
+  const m = { ...S.match, roster, rival: rivalName, status: wasDraft ? "live" : S.match.status };
+  S.match = m;
+  setMatchLocal(m);
+
+  SyncManager.send({ action: "guardar_jugadores", partido_id: m.id,
+    jugadores: roster.map(p => ({ id: p.id, numero: p.num, nombre: p.name, titular: p.onCourt })) });
+  if (wasDraft) SyncManager.send({ action: "actualizar_partido", id: m.id, fields: { estado: "live", rival: m.rival } });
+
+  S.screen = "live";
+  render();
+}
+
+/* =========================================================
+   LIVE (registro en vivo)
+   ========================================================= */
+function isDesktopLayout() {
+  return window.matchMedia("(min-width: 900px)").matches;
+}
+
+function renderLive() {
+  const m = S.match;
+  const desktop = isDesktopLayout();
+  const onCourt = m.roster.filter(p => p.onCourt);
+  const bench = m.roster.filter(p => !p.onCourt);
+  const teamTotals = teamTotalsFromRoster(m.roster);
+  const teamScore = teamTotals.pts;
+
+  const showRoster = desktop || S.view === "select";
+  const showActions = desktop || S.view === "actions";
+
+  let rosterHtml = "";
+  if (showRoster) {
+    rosterHtml = `
+      <div class="panel view-anim">
+        <div class="rival-card" data-action="open-rival">
+          <div class="left"><span style="font-size:20px">🛡</span>
+            <div><div class="rname">${m.rival}</div><div class="rsub">Registrar equipo contrario</div></div>
+          </div>
+          <div class="rscore">${m.rivalStats.pts}</div>
+        </div>
+
+        <p class="panel-title display">EN CANCHA</p>
+        <div class="court-grid">
+          ${onCourt.map(p => `
+            <div class="player-card ${S.selected?.type==='player' && S.selected.id===p.id ? 'highlight-row':''}" data-action="open-player" data-id="${p.id}">
+              <div class="num display">${p.num}</div>
+              <div class="pinfo"><div class="name">${p.name}</div><div class="pts">${p.stats.pts} pts</div></div>
+              <button class="swap-btn" data-action="toggle-court" data-id="${p.id}" data-stop="1" title="Sacar de cancha">⇄</button>
+            </div>`).join("")}
+        </div>
+
+        <p class="panel-title display">BANCA</p>
+        <div class="bench-strip">
+          ${bench.map(p => `<button class="bench-chip" data-action="toggle-court" data-id="${p.id}">${p.num} ${p.name}</button>`).join("")}
+          ${bench.length===0 ? `<span style="color:var(--text-lo);font-size:12px">Sin jugadores en banca</span>` : ""}
+        </div>
+
+        ${m.history.length > 0 ? `
+          <div class="history">
+            ${[...m.history].reverse().slice(0,8).map(h => `
+              <div class="history-row"><span>Q${h.quarter} · <span class="who">${h.who}</span></span><span>${h.label}</span></div>
+            `).join("")}
+          </div>` : ""}
+      </div>`;
+  }
+
+  let actionsHtml = "";
+  if (showActions) {
+    if (!S.selected) {
+      actionsHtml = `<div class="panel view-anim"><div class="action-placeholder">Selecciona un jugador o al equipo rival para registrar una acción</div></div>`;
+    } else {
+      const isRival = S.selected.type === "rival";
+      const player = isRival ? null : m.roster.find(p => p.id === S.selected.id);
+      actionsHtml = `
+        <div class="panel view-anim">
+          <div class="action-header">
+            ${desktop ? "" : `<button class="back-btn" data-action="back-to-select">‹ Jugadores</button>`}
+            <span class="action-player display">${isRival ? m.rival : `<span>${player.num}</span> ${player.name}`}</span>
+            <button class="close-sel" data-action="back-to-select">✕</button>
+          </div>
+          ${ACTION_GROUPS.map(group => `
+            <div class="group">
+              <div class="group-label">${group}</div>
+              <div class="btn-grid">
+                ${Object.entries(ACTIONS).filter(([,a])=>a.group===group).map(([key,a]) => `
+                  <button class="action-btn ${key.endsWith('made')?'made':key.endsWith('miss')?'miss':a.teamFoul?'foul':''}" data-action="apply-action" data-key="${key}">${a.label}</button>
+                `).join("")}
+              </div>
+            </div>`).join("")}
+        </div>`;
+    }
+  }
+
+  const summary = S.summaryOpen ? renderQuarterSummary() : "";
+
+  return `
+    ${topBarHtml("En vivo", true)}
+    <div class="scoreboard">
+      <div class="teams-row">
+        <div><div class="team-name">ABA ARICA</div><div class="score-num score-home">${teamScore}</div></div>
+        <div class="vs-col"><span class="vs">VS</span><span class="display" style="font-size:13px;color:var(--gold)">Q${m.quarter}</span></div>
+        <div><div class="team-name" style="text-align:right">${m.rival}</div><div class="score-num score-away">${m.rivalStats.pts}</div></div>
+      </div>
+      <div class="meta-row">
+        <div class="meta-item"><div class="meta-label">Faltas ABA</div><div class="meta-val" style="color:${teamTotals.pf>=5?'var(--red)':'var(--text-hi)'}">${teamTotals.pf}</div></div>
+        <div class="meta-item"><div class="meta-label">Faltas rival</div><div class="meta-val" style="color:${m.rivalStats.pf>=5?'var(--red)':'var(--text-hi)'}">${m.rivalStats.pf}</div></div>
+        <div class="meta-item"><div class="meta-label">Categoría</div><div class="meta-val" style="font-size:13px">${m.category}</div></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="tbtn" data-action="undo" ${m.history.length===0?'disabled':''}>↩ Deshacer</button>
+      <button class="tbtn" data-action="goto-roster">👥 Jugadores</button>
+      <button class="tbtn warn" data-action="open-summary">🚩 ${m.quarter>=4 ? 'Finalizar partido' : `Finalizar Q${m.quarter}`}</button>
+    </div>
+
+    <div class="live-grid">
+      ${rosterHtml}
+      ${actionsHtml}
+    </div>
+
+    ${!desktop ? `<button class="btn-primary toggle-fullstats-btn" style="margin-top:12px" data-action="toggle-full-stats">${S.showFullStats ? 'Ocultar tabla completa' : 'Ver tabla completa'}</button>` : ""}
+    <div class="full-stats-section ${S.showFullStats ? '' : 'collapsed-mobile'}">
+      ${liveStatsTableHtml(m, teamTotals)}
+    </div>
+
+    ${summary}
+  `;
+}
+
+function liveStatsTableHtml(m, teamTotals) {
+  return `
+    <div class="panel" style="margin-top:0">
+      <p class="panel-title display">ESTADÍSTICAS DEL PARTIDO</p>
+      <div class="table-scroll">
+        <table class="report-table small live-stats-table">
+          <thead><tr><th>#</th><th>Jugador</th><th>PTS</th><th>FG</th><th>FG%</th><th>3P</th><th>3P%</th><th>FT</th><th>FT%</th><th>REB</th><th>AST</th><th>ROB</th><th>BLQ</th><th>TOV</th><th>PF</th></tr></thead>
+          <tbody>
+            ${m.roster.map(p => `
+              <tr class="${S.selected?.type==='player' && S.selected.id===p.id ? 'highlight-row':''}">
+                <td>${p.num}</td><td style="text-align:left">${p.name}</td><td>${p.stats.pts}</td>
+                <td>${p.stats.fgm}/${p.stats.fga}</td><td>${pct(p.stats.fgm,p.stats.fga)}%</td>
+                <td>${p.stats.p3m}/${p.stats.p3a}</td><td>${pct(p.stats.p3m,p.stats.p3a)}%</td>
+                <td>${p.stats.ftm}/${p.stats.fta}</td><td>${pct(p.stats.ftm,p.stats.fta)}%</td>
+                <td>${p.stats.oreb+p.stats.dreb}</td><td>${p.stats.ast}</td><td>${p.stats.stl}</td><td>${p.stats.blk}</td><td>${p.stats.tov}</td><td>${p.stats.pf}</td>
+              </tr>`).join("")}
+            <tr class="report-total-row">
+              <td colspan="2">TOTAL ABA</td><td>${teamTotals.pts}</td>
+              <td>${teamTotals.fgm}/${teamTotals.fga}</td><td>${pct(teamTotals.fgm,teamTotals.fga)}%</td>
+              <td>${teamTotals.p3m}/${teamTotals.p3a}</td><td>${pct(teamTotals.p3m,teamTotals.p3a)}%</td>
+              <td>${teamTotals.ftm}/${teamTotals.fta}</td><td>${pct(teamTotals.ftm,teamTotals.fta)}%</td>
+              <td>${teamTotals.oreb+teamTotals.dreb}</td><td>${teamTotals.ast}</td><td>${teamTotals.stl}</td><td>${teamTotals.blk}</td><td>${teamTotals.tov}</td><td>${teamTotals.pf}</td>
+            </tr>
+            <tr class="rival-row">
+              <td colspan="2">${m.rival}</td><td>${m.rivalStats.pts}</td>
+              <td>${m.rivalStats.fgm}/${m.rivalStats.fga}</td><td>${pct(m.rivalStats.fgm,m.rivalStats.fga)}%</td>
+              <td>${m.rivalStats.p3m}/${m.rivalStats.p3a}</td><td>${pct(m.rivalStats.p3m,m.rivalStats.p3a)}%</td>
+              <td>${m.rivalStats.ftm}/${m.rivalStats.fta}</td><td>${pct(m.rivalStats.ftm,m.rivalStats.fta)}%</td>
+              <td>${m.rivalStats.oreb+m.rivalStats.dreb}</td><td>${m.rivalStats.ast}</td><td>${m.rivalStats.stl}</td><td>${m.rivalStats.blk}</td><td>${m.rivalStats.tov}</td><td>${m.rivalStats.pf}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderQuarterSummary() {
+  const m = S.match;
+  const teamTotals = teamTotalsFromRoster(m.roster);
+  const rows = buildComparisonRows(teamTotals, m.rivalStats);
+  const topScorer = [...m.roster].sort((a,b)=>b.stats.pts-a.stats.pts)[0];
+  const topRebounder = [...m.roster].sort((a,b)=>(b.stats.oreb+b.stats.dreb)-(a.stats.oreb+a.stats.dreb))[0];
+  const topAssist = [...m.roster].sort((a,b)=>b.stats.ast-a.stats.ast)[0];
+
+  return `
+    <div class="modal-backdrop" data-action="close-summary-backdrop">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h3 class="display">${m.quarter>=4 ? 'Finalizar partido' : `Resumen Q${m.quarter}`}</h3>
+        <p class="sub">ABA Arica ${teamTotals.pts} — ${m.rivalStats.pts} ${m.rival}</p>
+        ${comparisonTableHtml(rows, m.rival)}
+        <div class="modal-section-title">Destacados ABA</div>
+        <div class="modal-stat-row"><span>Máximo anotador</span><b>${topScorer.num} ${topScorer.name} (${topScorer.stats.pts})</b></div>
+        <div class="modal-stat-row"><span>Mejor reboteador</span><b>${topRebounder.num} ${topRebounder.name} (${topRebounder.stats.oreb+topRebounder.stats.dreb})</b></div>
+        <div class="modal-stat-row"><span>Mejor asistidor</span><b>${topAssist.num} ${topAssist.name} (${topAssist.stats.ast})</b></div>
+        <div class="modal-actions">
+          <button class="secondary" data-action="close-summary">Seguir editando</button>
+          <button class="primary" data-action="confirm-end-quarter">${m.quarter>=4 ? 'Finalizar y generar informe' : `Iniciar Q${m.quarter+1}`}</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---- lógica de acciones en vivo ---- */
+function openPlayer(id) { S.selected = { type: "player", id }; S.view = "actions"; render(); }
+function openRival() { S.selected = { type: "rival" }; S.view = "actions"; render(); }
+function backToSelect() { S.selected = null; S.view = "select"; render(); }
+
+function applyAction(actionKey) {
+  const m = S.match;
+  const action = ACTIONS[actionKey];
+  let historyEntry;
+
+  if (S.selected.type === "player") {
+    const player = m.roster.find(p => p.id === S.selected.id);
+    Object.entries(action.stat).forEach(([k,v]) => player.stats[k] += v);
+    historyEntry = { id: uid("h"), kind: "player", playerId: player.id, who: `${player.num} ${player.name}`, actionKey, label: action.label, quarter: m.quarter, partido_id: m.id, timestamp: new Date().toISOString() };
+    flashToast(`${player.num} ${player.name} — ${action.label}`);
+  } else {
+    Object.entries(action.stat).forEach(([k,v]) => m.rivalStats[k] += v);
+    historyEntry = { id: uid("h"), kind: "rival", who: m.rival, actionKey, label: action.label, quarter: m.quarter, partido_id: m.id, timestamp: new Date().toISOString() };
+    flashToast(`${m.rival} — ${action.label}`);
+  }
+  m.history.push(historyEntry);
+  setMatchLocal(m);
+
+  SyncManager.send({ action: "registrar_acciones", acciones: [{
+    id: historyEntry.id, partido_id: m.id, cuarto: m.quarter,
+    tipo: historyEntry.kind, jugador_id: historyEntry.playerId || "",
+    accion_key: actionKey, etiqueta: action.label, timestamp: historyEntry.timestamp,
+  }]});
+
+  backToSelect();
+}
+
+function undoLast() {
+  const m = S.match;
+  if (m.history.length === 0) return;
+  const last = m.history[m.history.length - 1];
+  const action = ACTIONS[last.actionKey];
+  if (last.kind === "player") {
+    const player = m.roster.find(p => p.id === last.playerId);
+    if (player) Object.entries(action.stat).forEach(([k,v]) => player.stats[k] -= v);
+  } else {
+    Object.entries(action.stat).forEach(([k,v]) => m.rivalStats[k] -= v);
+  }
+  m.history.pop();
+  setMatchLocal(m);
+  SyncManager.send({ action: "deshacer_accion", accion_id: last.id });
+  flashToast("Acción deshecha");
+  render();
+}
+
+function toggleCourtLive(id) {
+  const m = S.match;
+  const onCourtCount = m.roster.filter(p=>p.onCourt).length;
+  const player = m.roster.find(p => p.id === id);
+  if (!player.onCourt && onCourtCount >= 5) { flashToast("Ya hay 5 jugadores en cancha — saca a uno primero"); return; }
+  player.onCourt = !player.onCourt;
+  if (S.selected?.type === "player" && S.selected.id === id) { S.selected = null; S.view = "select"; }
+  setMatchLocal(m);
+  render();
+}
+
+async function confirmEndQuarter() {
+  const m = S.match;
+  S.summaryOpen = false;
+  if (m.quarter >= 4) {
+    m.status = "final";
+    setMatchLocal(m);
+    const teamTotals = teamTotalsFromRoster(m.roster);
+    SyncManager.send({ action: "finalizar_partido", id: m.id, resultado_aba: teamTotals.pts, resultado_rival: m.rivalStats.pts });
+    S.screen = "report";
+  } else {
+    m.quarter += 1;
+    setMatchLocal(m);
+    SyncManager.send({ action: "actualizar_partido", id: m.id, fields: { estado: "live" } });
+  }
+  render();
+}
+
+/* =========================================================
+   REPORT (informe final)
+   ========================================================= */
+function renderReport() {
+  const m = S.match;
+  const teamTotals = teamTotalsFromRoster(m.roster);
+  const rows = buildComparisonRows(teamTotals, m.rivalStats);
+
+  const quarterScores = [1,2,3,4].map(q => {
+    const aba = m.history.filter(h=>h.kind==='player' && h.quarter===q).reduce((s,h)=>s+(ACTIONS[h.actionKey].stat.pts||0),0);
+    const riv = m.history.filter(h=>h.kind==='rival' && h.quarter===q).reduce((s,h)=>s+(ACTIONS[h.actionKey].stat.pts||0),0);
+    return { q, aba, riv };
+  });
+
+  const topScorer = [...m.roster].sort((a,b)=>b.stats.pts-a.stats.pts)[0];
+  const topRebounder = [...m.roster].sort((a,b)=>(b.stats.oreb+b.stats.dreb)-(a.stats.oreb+a.stats.dreb))[0];
+  const topAssist = [...m.roster].sort((a,b)=>b.stats.ast-a.stats.ast)[0];
+  const result = teamTotals.pts > m.rivalStats.pts ? "Victoria" : teamTotals.pts < m.rivalStats.pts ? "Derrota" : "Empate";
+
+  return `
+    <div class="no-print">
+      ${topBarHtml("Informe final", true)}
+      <button class="btn-primary" style="margin-bottom:14px" data-action="print-report">🖶 Descargar / imprimir PDF</button>
+    </div>
+
+    <div class="report">
+      <div class="report-cover">
+        <div class="display" style="font-size:12px;letter-spacing:0.08em;color:var(--text-lo)">${m.competition} · ${m.category}</div>
+        <h1 class="display" style="font-size:26px;margin:6px 0">ABA Arica ${teamTotals.pts} — ${m.rivalStats.pts} ${m.rival}</h1>
+        <div style="color:${result==='Victoria'?'var(--green)':result==='Derrota'?'var(--red)':'var(--text-lo)'};font-weight:700;margin-bottom:6px">${result}</div>
+        <div class="hint" style="margin:0">${m.date} · ${m.time} hrs · ${m.location} · Condición: ${m.condition}</div>
+      </div>
+
+      <h4 class="report-h">Marcador por cuarto</h4>
+      <table class="report-table">
+        <thead><tr><th></th>${quarterScores.map(q=>`<th>Q${q.q}</th>`).join("")}<th>Total</th></tr></thead>
+        <tbody>
+          <tr><td>ABA</td>${quarterScores.map(q=>`<td>${q.aba}</td>`).join("")}<td><b>${teamTotals.pts}</b></td></tr>
+          <tr><td>${m.rival}</td>${quarterScores.map(q=>`<td>${q.riv}</td>`).join("")}<td><b>${m.rivalStats.pts}</b></td></tr>
+        </tbody>
+      </table>
+
+      <h4 class="report-h">Comparativa de equipos</h4>
+      ${comparisonTableHtml(rows, m.rival)}
+
+      <h4 class="report-h">Estadísticas individuales — ABA Arica</h4>
+      <div class="table-scroll">
+        <table class="report-table small">
+          <thead><tr><th>#</th><th>Jugador</th><th>PTS</th><th>FG</th><th>FG%</th><th>3P</th><th>3P%</th><th>FT</th><th>FT%</th><th>REB</th><th>AST</th><th>ROB</th><th>BLQ</th><th>TOV</th><th>PF</th></tr></thead>
+          <tbody>
+            ${m.roster.map(p => `
+              <tr>
+                <td>${p.num}</td><td style="text-align:left">${p.name}</td><td>${p.stats.pts}</td>
+                <td>${p.stats.fgm}/${p.stats.fga}</td><td>${pct(p.stats.fgm,p.stats.fga)}%</td>
+                <td>${p.stats.p3m}/${p.stats.p3a}</td><td>${pct(p.stats.p3m,p.stats.p3a)}%</td>
+                <td>${p.stats.ftm}/${p.stats.fta}</td><td>${pct(p.stats.ftm,p.stats.fta)}%</td>
+                <td>${p.stats.oreb+p.stats.dreb}</td><td>${p.stats.ast}</td><td>${p.stats.stl}</td><td>${p.stats.blk}</td><td>${p.stats.tov}</td><td>${p.stats.pf}</td>
+              </tr>`).join("")}
+            <tr class="report-total-row">
+              <td colspan="2">TOTAL</td><td>${teamTotals.pts}</td>
+              <td>${teamTotals.fgm}/${teamTotals.fga}</td><td>${pct(teamTotals.fgm,teamTotals.fga)}%</td>
+              <td>${teamTotals.p3m}/${teamTotals.p3a}</td><td>${pct(teamTotals.p3m,teamTotals.p3a)}%</td>
+              <td>${teamTotals.ftm}/${teamTotals.fta}</td><td>${pct(teamTotals.ftm,teamTotals.fta)}%</td>
+              <td>${teamTotals.oreb+teamTotals.dreb}</td><td>${teamTotals.ast}</td><td>${teamTotals.stl}</td><td>${teamTotals.blk}</td><td>${teamTotals.tov}</td><td>${teamTotals.pf}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="report-h">Destacados del partido</h4>
+      <div class="modal-stat-row"><span>Máximo anotador</span><b>${topScorer.num} ${topScorer.name} (${topScorer.stats.pts} pts)</b></div>
+      <div class="modal-stat-row"><span>Mejor reboteador</span><b>${topRebounder.num} ${topRebounder.name} (${topRebounder.stats.oreb+topRebounder.stats.dreb} reb)</b></div>
+      <div class="modal-stat-row"><span>Mejor asistidor</span><b>${topAssist.num} ${topAssist.name} (${topAssist.stats.ast} ast)</b></div>
+
+      <h4 class="report-h">Observaciones del cuerpo técnico</h4>
+      <div class="notes-box"></div>
+    </div>`;
+}
+
+/* =========================================================
+   DELEGACIÓN DE EVENTOS
+   ========================================================= */
+function bindDynamicEvents() {
+  const loginForm = document.getElementById("loginForm");
+  if (loginForm) loginForm.addEventListener("submit", handleLoginSubmit);
+  const signupForm = document.getElementById("signupForm");
+  if (signupForm) signupForm.addEventListener("submit", handleSignupSubmit);
+  const forgotForm = document.getElementById("forgotForm");
+  if (forgotForm) forgotForm.addEventListener("submit", handleForgotSubmit);
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-action]");
+  if (!el) return;
+  const action = el.dataset.action;
+  const id = el.dataset.id;
+
+  if (el.dataset.stop) e.stopPropagation();
+
+  switch (action) {
+    case "go-signup": S.authResult = null; S.screen = "signup"; render(); break;
+    case "go-forgot": S.authResult = null; S.screen = "forgot"; render(); break;
+    case "go-login": S.authResult = null; S.screen = "login"; render(); break;
+    case "auth-result-continue": {
+      const prefillUser = S.authResult?.username || "";
+      S.authResult = null; S.screen = "login"; render();
+      const el = document.getElementById("loginUser");
+      if (el) el.value = prefillUser;
+      break;
+    }
+    case "back":
+      if (S.screen === "setup") S.screen = "dashboard";
+      else if (S.screen === "roster") S.screen = S.match.status === "draft" ? "setup" : "live";
+      else if (S.screen === "live") { setMatchLocal(S.match); S.screen = "dashboard"; }
+      else if (S.screen === "report") S.screen = "dashboard";
+      render();
+      break;
+    case "logout":
+      setSession(null); S.user = null; S.screen = "login"; render();
+      break;
+    case "new-match":
+      S.match = blankMatch(); S.screen = "setup"; render();
+      break;
+    case "open-match": {
+      const status = el.dataset.status;
+      const m = getMatchLocal(id) || blankMatch();
+      S.match = m; S.selected = null; S.view = "select"; S.summaryOpen = false;
+      S.screen = status === "final" ? "report" : "live";
+      render();
+      break;
+    }
+    case "setup-next": goSetupNext(); break;
+    case "add-player": addPlayer(); break;
+    case "remove-player": removePlayer(id); break;
+    case "toggle-starter": toggleStarter(id); break;
+    case "roster-continue": rosterContinue(); break;
+    case "goto-roster": S.match.roster = S.match.roster; setMatchLocal(S.match); S.screen = "roster"; render(); break;
+    case "open-player": openPlayer(id); break;
+    case "open-rival": openRival(); break;
+    case "back-to-select": backToSelect(); break;
+    case "apply-action": applyAction(el.dataset.key); break;
+    case "toggle-court": toggleCourtLive(id); break;
+    case "undo": undoLast(); break;
+    case "open-summary": S.summaryOpen = true; render(); break;
+    case "close-summary": S.summaryOpen = false; render(); break;
+    case "close-summary-backdrop": if (e.target === el) { S.summaryOpen = false; render(); } break;
+    case "confirm-end-quarter": confirmEndQuarter(); break;
+    case "print-report": window.print(); break;
+    case "toggle-full-stats": S.showFullStats = !S.showFullStats; render(); break;
+  }
+});
+
+/* =========================================================
+   ARRANQUE
+   ========================================================= */
+SyncManager.init(API_URL);
+SyncManager.onStatusChange((status) => { SyncManager._lastStatus = status; updateStatusBar(status); });
+
+const session = getSession();
+if (session?.user) {
+  S.user = session.user;
+  S.matchesIndex = getMatchesIndex();
+  S.screen = "dashboard";
+}
+render();
+
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (S.screen === "live") render(); }, 200);
+});
+</script>
+</body>
+</html>
