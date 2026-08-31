@@ -186,13 +186,24 @@
   }
 
   @media print {
+    @page { size: letter; margin: 12mm; }
     .no-print { display: none !important; }
-    body { background: #fff; color: #10131c; }
+    html, body { background: #fff; color: #10131c; font-size: 10.5px; }
     #app { max-width: none; padding: 0; }
+    .status-bar { display: none !important; }
     .report { background: #fff; border: none; padding: 0; }
-    .report-h { color: #b94d24; }
-    .report-table th, .report-table td { border-color: #ccc; color: #10131c; }
+    .report-cover { padding-bottom: 8px; margin-bottom: 8px; }
+    .report-cover h1 { font-size: 19px !important; margin: 4px 0 !important; }
+    .report-h { color: #b94d24; margin: 10px 0 5px 0 !important; font-size: 10.5px !important; }
+    .report-table { font-size: 10px !important; }
+    .report-table.small { font-size: 9px !important; }
+    .report-table th, .report-table td { padding: 3px 5px !important; border-color: #ccc; color: #10131c; }
     .report-total-row td { border-top-color: #b94d24; }
+    .compare-row, .compare-head { padding: 3px 0 !important; font-size: 10.5px !important; }
+    .modal-stat-row { padding: 3px 0 !important; font-size: 10.5px !important; }
+    .notes-box { min-height: 34px !important; }
+    .hint { font-size: 9px !important; }
+    .table-scroll { overflow: visible !important; }
   }
 </style>
 </head>
@@ -326,14 +337,14 @@ function buildComparisonRows(teamTotals, rivalStats) {
     { label: "Faltas de equipo", aba: teamTotals.pf, rival: rivalStats.pf, kind: "num" },
   ];
 }
-function comparisonTableHtml(rows, rivalName) {
+function comparisonTableHtml(rows, localName, rivalName) {
   return `
-    <div class="compare-head"><span>Comparativa</span><span class="aba" style="text-align:right">ABA</span><span class="rival">${rivalName}</span></div>
+    <div class="compare-head"><span>Comparativa</span><span class="aba" style="text-align:right">${localName}</span><span class="rival">${rivalName}</span></div>
     ${rows.map(row => `
       <div class="compare-row">
         <span>${row.label}</span>
-        <span class="val ${row.kind!=='num' && row.abaPct>=row.rivalPct ? 'win':''}">${row.aba}${row.kind!=='num' ? `<div class="pctline">${row.abaPct}%</div>` : ''}</span>
-        <span class="val ${row.kind!=='num' && row.rivalPct>row.abaPct ? 'win':''}">${row.rival}${row.kind!=='num' ? `<div class="pctline">${row.rivalPct}%</div>` : ''}</span>
+        <span class="val ${row.kind!=='num' && row.abaPct>=row.rivalPct ? 'win':''}">${row.aba}${row.kind!=='num' ? ` (${row.abaPct}%)` : ''}</span>
+        <span class="val ${row.kind!=='num' && row.rivalPct>row.abaPct ? 'win':''}">${row.rival}${row.kind!=='num' ? ` (${row.rivalPct}%)` : ''}</span>
       </div>`).join("")}
   `;
 }
@@ -384,7 +395,7 @@ function renderLogin() {
     <div class="center-screen">
       <form class="login-card" id="loginForm">
         <h2 class="display">STATSCOURT</h2>
-        <p class="sub">Acceso cuerpo técnico</p>
+        <p class="sub">Acceso del cuerpo técnico</p>
         <label class="field-label">Usuario</label>
         <input class="input" id="loginUser" placeholder="tu usuario" autocomplete="username" />
         <label class="field-label">Contraseña</label>
@@ -548,6 +559,20 @@ function topBarHtml(title, showBack) {
 /* =========================================================
    DASHBOARD
    ========================================================= */
+function deleteMatch(id) {
+  const entry = S.matchesIndex.find(m => m.id === id);
+  const label = entry ? `${entry.local} vs ${entry.rival} (${entry.date})` : "este partido";
+  if (!window.confirm(`¿Eliminar ${label}? Esta acción no se puede deshacer.`)) return;
+
+  S.matchesIndex = S.matchesIndex.filter(m => m.id !== id);
+  setMatchesIndex(S.matchesIndex);
+  try { localStorage.removeItem(`aba_match_${id}`); } catch (e) { console.error(e); }
+
+  SyncManager.send({ action: "eliminar_partido", id });
+  flashToast("Partido eliminado");
+  render();
+}
+
 function renderDashboard() {
   const list = S.matchesIndex.length === 0
     ? `<div class="panel" style="text-align:center;color:var(--text-lo)">Aún no hay partidos creados.</div>`
@@ -557,7 +582,10 @@ function renderDashboard() {
             <div class="display" style="font-size:16px">${m.local} ${m.aba} — ${m.rivalScore} ${m.rival}</div>
             <div class="hint" style="margin:0">${m.date} · ${m.category}</div>
           </div>
-          <span class="badge ${m.status}">${m.status === 'final' ? 'Finalizado' : m.status === 'live' ? 'En curso' : 'Borrador'}</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="badge ${m.status}">${m.status === 'final' ? 'Finalizado' : m.status === 'live' ? 'En curso' : 'Borrador'}</span>
+            <button class="icon-btn danger" data-action="delete-match" data-id="${m.id}" data-stop="1" title="Eliminar partido">🗑</button>
+          </div>
         </div>`).join("");
 
   return `
@@ -802,7 +830,7 @@ function renderLive() {
         <div><div class="team-name" style="text-align:right">${m.rival}</div><div class="score-num score-away">${m.rivalStats.pts}</div></div>
       </div>
       <div class="meta-row">
-        <div class="meta-item"><div class="meta-label">Faltas ABA</div><div class="meta-val" style="color:${teamTotals.pf>=5?'var(--red)':'var(--text-hi)'}">${teamTotals.pf}</div></div>
+        <div class="meta-item"><div class="meta-label">Faltas ${m.local}</div><div class="meta-val" style="color:${teamTotals.pf>=5?'var(--red)':'var(--text-hi)'}">${teamTotals.pf}</div></div>
         <div class="meta-item"><div class="meta-label">Faltas rival</div><div class="meta-val" style="color:${m.rivalStats.pf>=5?'var(--red)':'var(--text-hi)'}">${m.rivalStats.pf}</div></div>
         <div class="meta-item"><div class="meta-label">Categoría</div><div class="meta-val" style="font-size:13px">${m.category}</div></div>
       </div>
@@ -877,7 +905,7 @@ function renderQuarterSummary() {
       <div class="modal">
         <h3 class="display">${m.quarter>=4 ? 'Finalizar partido' : `Resumen Q${m.quarter}`}</h3>
         <p class="sub">${m.local} ${teamTotals.pts} — ${m.rivalStats.pts} ${m.rival}</p>
-        ${comparisonTableHtml(rows, m.rival)}
+        ${comparisonTableHtml(rows, m.local, m.rival)}
         <div class="modal-section-title">Destacados ${m.local}</div>
         <div class="modal-stat-row"><span>Máximo anotador</span><b>${topScorer.num} ${topScorer.name} (${topScorer.stats.pts})</b></div>
         <div class="modal-stat-row"><span>Mejor reboteador</span><b>${topRebounder.num} ${topRebounder.name} (${topRebounder.stats.oreb+topRebounder.stats.dreb})</b></div>
@@ -1005,13 +1033,13 @@ function renderReport() {
       <table class="report-table">
         <thead><tr><th></th>${quarterScores.map(q=>`<th>Q${q.q}</th>`).join("")}<th>Total</th></tr></thead>
         <tbody>
-          <tr><td>ABA</td>${quarterScores.map(q=>`<td>${q.aba}</td>`).join("")}<td><b>${teamTotals.pts}</b></td></tr>
+          <tr><td>${m.local}</td>${quarterScores.map(q=>`<td>${q.aba}</td>`).join("")}<td><b>${teamTotals.pts}</b></td></tr>
           <tr><td>${m.rival}</td>${quarterScores.map(q=>`<td>${q.riv}</td>`).join("")}<td><b>${m.rivalStats.pts}</b></td></tr>
         </tbody>
       </table>
 
       <h4 class="report-h">Comparativa de equipos</h4>
-      ${comparisonTableHtml(rows, m.rival)}
+      ${comparisonTableHtml(rows, m.local, m.rival)}
 
       <h4 class="report-h">Estadísticas individuales — ${m.local}</h4>
       <div class="table-scroll">
@@ -1091,6 +1119,7 @@ document.addEventListener("click", (e) => {
     case "new-match":
       S.match = blankMatch(); S.screen = "setup"; render();
       break;
+    case "delete-match": deleteMatch(id); break;
     case "open-match": {
       const status = el.dataset.status;
       const m = getMatchLocal(id) || blankMatch();
