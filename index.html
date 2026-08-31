@@ -93,8 +93,8 @@
   .tbtn.warn { color: var(--red); border-color: var(--red); }
   .tbtn:disabled { opacity: 0.35; cursor: not-allowed; }
 
-  @keyframes viewIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
-  .view-anim { animation: viewIn 0.14s ease-out; }
+  @keyframes viewIn { from { transform: translateX(6px); } to { transform: translateX(0); } }
+  .view-anim { animation: viewIn 0.12s ease-out; }
 
   .court-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
   .player-card { background: var(--navy-700); border: 2px solid transparent; border-radius: 10px; padding: 10px 12px; cursor: pointer; color: var(--text-hi); display: flex; align-items: center; gap: 14px; width: 100%; }
@@ -252,7 +252,7 @@ function defaultRoster() {
 
 function blankMatch() {
   return {
-    id: uid("match"), rival: "Mallku",
+    id: uid("match"), local: "ABA Arica", rival: "Mallku",
     date: new Date().toISOString().slice(0,10), time: "19:00",
     category: "Todo Competidor", competition: "Torneo de Clausura 2026",
     location: "Gimnasio ABA Arica", condition: "Local",
@@ -273,7 +273,7 @@ function getMatchLocal(id) { return lsGet(`aba_match_${id}`, null); }
 function setMatchLocal(m) {
   lsSet(`aba_match_${m.id}`, m);
   const idx = getMatchesIndex();
-  const entry = { id: m.id, rival: m.rival, date: m.date, category: m.category, status: m.status,
+  const entry = { id: m.id, local: m.local, rival: m.rival, date: m.date, category: m.category, status: m.status,
     aba: m.roster.reduce((s,p)=>s+p.stats.pts,0), rivalScore: m.rivalStats.pts };
   const next = [...idx.filter(x => x.id !== m.id), entry].sort((a,b)=> a.date < b.date ? 1 : -1);
   setMatchesIndex(next);
@@ -285,11 +285,23 @@ const S = {
   selected: null, view: "select", toast: null,
 };
 
+function ensureToastEl() {
+  let el = document.getElementById("globalToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "globalToast";
+    el.className = "toast";
+    el.style.display = "none";
+    document.body.appendChild(el);
+  }
+  return el;
+}
 function flashToast(msg) {
-  S.toast = msg;
-  render();
+  const el = ensureToastEl();
+  el.textContent = msg;
+  el.style.display = "block";
   clearTimeout(flashToast._t);
-  flashToast._t = setTimeout(() => { S.toast = null; render(); }, 1600);
+  flashToast._t = setTimeout(() => { el.style.display = "none"; }, 1600);
 }
 
 /* ---------------- comparativa de equipos (reutilizable) ---------------- */
@@ -359,7 +371,6 @@ function render() {
   else if (S.screen === "live") html += renderLive();
   else if (S.screen === "report") html += renderReport();
 
-  if (S.toast) html += `<div class="toast">${S.toast}</div>`;
   app.innerHTML = html;
   if (!authScreens.includes(S.screen)) updateStatusBar(SyncManager._lastStatus || (navigator.onLine ? "online" : "offline"));
   bindDynamicEvents();
@@ -373,7 +384,7 @@ function renderLogin() {
     <div class="center-screen">
       <form class="login-card" id="loginForm">
         <h2 class="display">STATSCOURT</h2>
-        <p class="sub">Acceso del cuerpo técnico</p>
+        <p class="sub">Acceso cuerpo técnico</p>
         <label class="field-label">Usuario</label>
         <input class="input" id="loginUser" placeholder="tu usuario" autocomplete="username" />
         <label class="field-label">Contraseña</label>
@@ -543,7 +554,7 @@ function renderDashboard() {
     : S.matchesIndex.map(m => `
         <div class="match-card" data-action="open-match" data-id="${m.id}" data-status="${m.status}">
           <div>
-            <div class="display" style="font-size:16px">ABA ${m.aba} — ${m.rivalScore} ${m.rival}</div>
+            <div class="display" style="font-size:16px">${m.local} ${m.aba} — ${m.rivalScore} ${m.rival}</div>
             <div class="hint" style="margin:0">${m.date} · ${m.category}</div>
           </div>
           <span class="badge ${m.status}">${m.status === 'final' ? 'Finalizado' : m.status === 'live' ? 'En curso' : 'Borrador'}</span>
@@ -564,7 +575,8 @@ function renderSetup() {
     ${topBarHtml("Nuevo partido", true)}
     <div class="panel">
       <div class="form-grid">
-        <div><label class="field-label">Rival</label><input class="input" id="f-rival" value="${m.rival}" /></div>
+        <div><label class="field-label">Equipo local</label><input class="input" id="f-local" value="${m.local}" /></div>
+          <div><label class="field-label">Rival (visita)</label><input class="input" id="f-rival" value="${m.rival}" /></div>
         <div><label class="field-label">Categoría</label>
           <select class="input" id="f-category">${CATEGORIES.map(c=>`<option ${c===m.category?'selected':''}>${c}</option>`).join("")}</select>
         </div>
@@ -583,6 +595,7 @@ function renderSetup() {
 function collectSetupForm() {
   return {
     ...S.match,
+    local: document.getElementById("f-local").value || "Local",
     rival: document.getElementById("f-rival").value || "Rival",
     category: document.getElementById("f-category").value,
     date: document.getElementById("f-date").value,
@@ -598,7 +611,7 @@ async function goSetupNext() {
   S.match = m;
   setMatchLocal(m);
   SyncManager.send({ action: "crear_partido", partido: {
-    id: m.id, rival: m.rival, fecha: m.date, hora: m.time, categoria: m.category,
+    id: m.id, local: m.local, rival: m.rival, fecha: m.date, hora: m.time, categoria: m.category,
     competicion: m.competition, lugar: m.location, condicion: m.condition, estado: m.status,
   }});
   S.screen = "roster";
@@ -622,11 +635,13 @@ function renderRoster() {
   return `
     ${topBarHtml("Jugadores", true)}
     <div class="panel">
-      <label class="field-label">Equipo rival</label>
+      <label class="field-label">Equipo local</label>
+      <input class="input" id="f-localname" value="${m.local}" style="margin-bottom:14px" />
+      <label class="field-label">Equipo rival (visita)</label>
       <input class="input" id="f-rivalname" value="${m.rival}" style="margin-bottom:14px" />
 
       <div class="panel-title display" style="display:flex;justify-content:space-between;align-items:center">
-        <span>PLANTILLA ABA — titulares: ${onCourtCount}/5</span>
+        <span>PLANTILLA ${m.local.toUpperCase()} — titulares: ${onCourtCount}/5</span>
         <button class="icon-btn" data-action="add-player">+</button>
       </div>
       <div id="rosterRows">${rows}</div>
@@ -677,18 +692,19 @@ function toggleStarter(id) {
 
 async function rosterContinue() {
   const roster = readRosterFromDom();
+  const localName = document.getElementById("f-localname").value || "Local";
   const rivalName = document.getElementById("f-rivalname").value || "Rival";
   const onCourtCount = roster.filter(p => p.onCourt).length;
   if (onCourtCount !== 5) { flashToast("Selecciona exactamente 5 titulares"); return; }
 
   const wasDraft = S.match.status === "draft";
-  const m = { ...S.match, roster, rival: rivalName, status: wasDraft ? "live" : S.match.status };
+  const m = { ...S.match, roster, local: localName, rival: rivalName, status: wasDraft ? "live" : S.match.status };
   S.match = m;
   setMatchLocal(m);
 
   SyncManager.send({ action: "guardar_jugadores", partido_id: m.id,
     jugadores: roster.map(p => ({ id: p.id, numero: p.num, nombre: p.name, titular: p.onCourt })) });
-  if (wasDraft) SyncManager.send({ action: "actualizar_partido", id: m.id, fields: { estado: "live", rival: m.rival } });
+  if (wasDraft) SyncManager.send({ action: "actualizar_partido", id: m.id, fields: { estado: "live", local: m.local, rival: m.rival } });
 
   S.screen = "live";
   render();
@@ -781,7 +797,7 @@ function renderLive() {
     ${topBarHtml("En vivo", true)}
     <div class="scoreboard">
       <div class="teams-row">
-        <div><div class="team-name">ABA ARICA</div><div class="score-num score-home">${teamScore}</div></div>
+        <div><div class="team-name">${m.local.toUpperCase()}</div><div class="score-num score-home">${teamScore}</div></div>
         <div class="vs-col"><span class="vs">VS</span><span class="display" style="font-size:13px;color:var(--gold)">Q${m.quarter}</span></div>
         <div><div class="team-name" style="text-align:right">${m.rival}</div><div class="score-num score-away">${m.rivalStats.pts}</div></div>
       </div>
@@ -829,7 +845,7 @@ function liveStatsTableHtml(m, teamTotals) {
                 <td>${p.stats.oreb+p.stats.dreb}</td><td>${p.stats.ast}</td><td>${p.stats.stl}</td><td>${p.stats.blk}</td><td>${p.stats.tov}</td><td>${p.stats.pf}</td>
               </tr>`).join("")}
             <tr class="report-total-row">
-              <td colspan="2">TOTAL ABA</td><td>${teamTotals.pts}</td>
+              <td colspan="2">TOTAL ${m.local.toUpperCase()}</td><td>${teamTotals.pts}</td>
               <td>${teamTotals.fgm}/${teamTotals.fga}</td><td>${pct(teamTotals.fgm,teamTotals.fga)}%</td>
               <td>${teamTotals.p3m}/${teamTotals.p3a}</td><td>${pct(teamTotals.p3m,teamTotals.p3a)}%</td>
               <td>${teamTotals.ftm}/${teamTotals.fta}</td><td>${pct(teamTotals.ftm,teamTotals.fta)}%</td>
@@ -858,11 +874,11 @@ function renderQuarterSummary() {
 
   return `
     <div class="modal-backdrop" data-action="close-summary-backdrop">
-      <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal">
         <h3 class="display">${m.quarter>=4 ? 'Finalizar partido' : `Resumen Q${m.quarter}`}</h3>
-        <p class="sub">ABA Arica ${teamTotals.pts} — ${m.rivalStats.pts} ${m.rival}</p>
+        <p class="sub">${m.local} ${teamTotals.pts} — ${m.rivalStats.pts} ${m.rival}</p>
         ${comparisonTableHtml(rows, m.rival)}
-        <div class="modal-section-title">Destacados ABA</div>
+        <div class="modal-section-title">Destacados ${m.local}</div>
         <div class="modal-stat-row"><span>Máximo anotador</span><b>${topScorer.num} ${topScorer.name} (${topScorer.stats.pts})</b></div>
         <div class="modal-stat-row"><span>Mejor reboteador</span><b>${topRebounder.num} ${topRebounder.name} (${topRebounder.stats.oreb+topRebounder.stats.dreb})</b></div>
         <div class="modal-stat-row"><span>Mejor asistidor</span><b>${topAssist.num} ${topAssist.name} (${topAssist.stats.ast})</b></div>
@@ -980,7 +996,7 @@ function renderReport() {
     <div class="report">
       <div class="report-cover">
         <div class="display" style="font-size:12px;letter-spacing:0.08em;color:var(--text-lo)">${m.competition} · ${m.category}</div>
-        <h1 class="display" style="font-size:26px;margin:6px 0">ABA Arica ${teamTotals.pts} — ${m.rivalStats.pts} ${m.rival}</h1>
+        <h1 class="display" style="font-size:26px;margin:6px 0">${m.local} ${teamTotals.pts} — ${m.rivalStats.pts} ${m.rival}</h1>
         <div style="color:${result==='Victoria'?'var(--green)':result==='Derrota'?'var(--red)':'var(--text-lo)'};font-weight:700;margin-bottom:6px">${result}</div>
         <div class="hint" style="margin:0">${m.date} · ${m.time} hrs · ${m.location} · Condición: ${m.condition}</div>
       </div>
@@ -997,7 +1013,7 @@ function renderReport() {
       <h4 class="report-h">Comparativa de equipos</h4>
       ${comparisonTableHtml(rows, m.rival)}
 
-      <h4 class="report-h">Estadísticas individuales — ABA Arica</h4>
+      <h4 class="report-h">Estadísticas individuales — ${m.local}</h4>
       <div class="table-scroll">
         <table class="report-table small">
           <thead><tr><th>#</th><th>Jugador</th><th>PTS</th><th>FG</th><th>FG%</th><th>3P</th><th>3P%</th><th>FT</th><th>FT%</th><th>REB</th><th>AST</th><th>ROB</th><th>BLQ</th><th>TOV</th><th>PF</th></tr></thead>
@@ -1119,9 +1135,16 @@ if (session?.user) {
 render();
 
 let resizeTimer;
+let lastIsDesktop = isDesktopLayout();
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (S.screen === "live") render(); }, 200);
+  resizeTimer = setTimeout(() => {
+    const nowDesktop = isDesktopLayout();
+    if (nowDesktop !== lastIsDesktop) {
+      lastIsDesktop = nowDesktop;
+      if (S.screen === "live") render();
+    }
+  }, 200);
 });
 </script>
 </body>
